@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Manhwa &amp; Comic Translator Studio</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Comic+Neue:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;500;600;700&family=Kalam:wght@400;700&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Reliable offscreen file inputs (never display:none, works on all mobile/desktop browsers) -->
+      <input id="fileUploadPages" class="sr-file-input" type="file" accept="image/*" multiple />
+      <input id="fileUploadCleanSingle" class="sr-file-input" type="file" accept="image/*" />
+      <input id="fileUploadCleanBatch" class="sr-file-input" type="file" accept="image/*" multiple />
+      <input id="fileUploadTranslated" class="sr-file-input" type="file" accept=".txt,.json,.md,text/plain,application/json" />
+
+      <!-- Top Workflow Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-dot"></div>
+          <div>
+            <h1>Manhwa &amp; Comic Translator</h1>
+            <span class="brand-sub">Upload • Detect (No SFX) • Hindi Prompt • Image Blend • Size-Matched Download</span>
+          </div>
+        </div>
+
+        <div class="workflow-actions">
+          <button id="btnTopUpload" type="button" class="btn-primary">
+            <span>0. Upload Images</span>
+          </button>
+          <button id="btnDetectPage" type="button" class="btn-outline" disabled>
+            <span>1. Detect Text</span>
+          </button>
+          <button id="btnDetectAll" type="button" class="btn-ghost-sm" style="display:none">
+            <span>Detect All</span>
+          </button>
+          <button id="btnExportPrompt" type="button" class="btn-outline" disabled>
+            <span>2. Prompt + Text (0)</span>
+          </button>
+          <button id="btnOpenBlend" type="button" class="btn-outline" disabled>
+            <span>3. Image Blend</span>
+          </button>
+          <button id="btnOpenTranslated" type="button" class="btn-outline" disabled>
+            <span>4. Upload Translated</span>
+          </button>
+          <button id="btnTopDownload" type="button" class="btn-success" disabled>
+            <span>5. Download</span>
+          </button>
+          <button id="btnOpenSettings" type="button" class="icon-btn" title="Language & Detection Settings">
+            &#9881;
+          </button>
+        </div>
+      </header>
+
+      <!-- Status Banner -->
+      <div id="statusBanner" class="status-banner" style="display:none">
+        <span id="statusText"></span>
+        <button id="btnDismissStatus" type="button" class="status-dismiss" aria-label="Dismiss">&times;</button>
+      </div>
+
+      <!-- Mobile Tab Switcher -->
+      <div class="mobile-pane-bar">
+        <button type="button" class="mobile-pane-btn active" data-pane="pages">
+          Pages (<span id="mobilePagesCount">0</span>)
+        </button>
+        <button type="button" class="mobile-pane-btn" data-pane="canvas">Canvas Editor</button>
+        <button type="button" class="mobile-pane-btn" data-pane="inspector">Tools &amp; Export</button>
+      </div>
+
+      <!-- Main 3-Pane Studio -->
+      <main id="workspace" class="workspace mobile-show-pages">
+        <!-- Left Sidebar: Pages -->
+        <aside class="sidebar-left">
+          <div class="panel-header">
+            <span class="panel-title">Pages (<span id="pagesCount">0</span>)</span>
+            <button id="btnSidebarAdd" type="button" class="btn-primary-sm">+ Add Images</button>
+          </div>
+          <div id="pageList" class="page-list"></div>
+        </aside>
+
+        <!-- Center: Interactive Canvas Editor -->
+        <section class="editor-center">
+          <div id="canvasSubbar" class="editor-subbar" style="display:none">
+            <div class="tool-group">
+              <button type="button" class="icon-pill active" data-tool="select" title="Select, Move & Resize (V)">Select</button>
+              <button type="button" class="icon-pill" data-tool="draw" title="Draw New Text Box (B)">+ Add Text Box</button>
+              <button type="button" class="icon-pill" data-tool="pan" title="Pan Canvas (H)">Pan</button>
+            </div>
+
+            <div class="tool-group">
+              <select id="selectViewMode" class="compact-select" aria-label="Preview Mode">
+                <option value="translated">Preview: Translated</option>
+                <option value="original">Preview: Original</option>
+                <option value="clean_only">Preview: Clean Blend Only</option>
+              </select>
+            </div>
+
+            <div class="tool-group">
+              <button id="btnZoomOut" type="button" class="icon-btn" title="Zoom Out">-</button>
+              <span id="zoomLabel" class="zoom-label">100%</span>
+              <button id="btnZoomIn" type="button" class="icon-btn" title="Zoom In">+</button>
+              <button id="btnFitW" type="button" class="icon-pill">Fit W</button>
+              <button id="btnFitPage" type="button" class="icon-pill">Fit</button>
+            </div>
+          </div>
+
+          <div id="canvasEmpty" class="canvas-empty">
+            <div class="canvas-empty-card">
+              <h3>Upload Comic or Manhwa Images</h3>
+              <p>
+                Upload your comic/manhwa pages (or drag &amp; drop images here). The tool detects Dialogue,
+                Narration &amp; Thinking (skipping SFX), lets you export a Modern Hindi AI prompt file, blend
+                clean images, and download size-matched pages.
+              </p>
+              <div class="action-row" style="justify-content:center; margin-top:12px;">
+                <button id="btnEmptyUpload" type="button" class="btn-primary">Upload Comic / Manhwa Images</button>
+                <button id="btnEmptySample" type="button" class="btn-outline">Try Sample Comic</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="canvasViewport" class="canvas-viewport tool-select" style="display:none">
+            <div id="canvasStage" class="canvas-stage">
+              <canvas id="mainCanvas"></canvas>
+              <div id="overlayLayer" class="overlay-layer"></div>
+              <div id="drawPreviewRect" class="draw-preview-rect" style="display:none"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Inspector -->
+        <aside class="sidebar-right">
+          <div class="inspector-tabs">
+            <button type="button" class="tab-btn active" data-tab="boxes">Boxes (<span id="tabBoxCount">0</span>)</button>
+            <button type="button" class="tab-btn" data-tab="blend">Image Blend</button>
+            <button type="button" class="tab-btn" data-tab="export">Export</button>
+          </div>
+          <div id="inspectorBody" class="inspector-body"></div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- Modal: Export Prompt + Text -->
+    <div id="modalPrompt" class="modal-backdrop" style="display:none">
+      <div class="modal-card modal-lg">
+        <div class="modal-header">
+          <div>
+            <h3>Download Comic Text + Modern Hindi AI Prompt</h3>
+            <p id="promptModalSubtitle" class="muted-text"></p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal="modalPrompt">&times;</button>
+        </div>
+        <div class="modal-body stack-md">
+          <div class="grid-2">
+            <label class="field-label">
+              <span>Target Translation Style</span>
+              <select id="promptStyleSelect">
+                <option value="modern_hindi">Modern Hindi (Devanagari — Natural Spoken)</option>
+                <option value="hinglish">Modern Hinglish (Roman Script)</option>
+                <option value="custom">Custom Tone / Language</option>
+              </select>
+            </label>
+            <label class="field-label">
+              <span>Export File Format</span>
+              <select id="promptFormatSelect">
+                <option value="txt">.txt (Easiest for ChatGPT / Gemini)</option>
+                <option value="json">.json (Structured JSON)</option>
+              </select>
+            </label>
+          </div>
+          <label id="customPromptWrap" class="field-label" style="display:none">
+            <span>Custom AI Instruction</span>
+            <input id="customPromptInput" type="text" placeholder="e.g. Translate into natural modern Hindi..." />
+          </label>
+          <label class="field-label">
+            <span>File Preview</span>
+            <textarea id="promptPreviewArea" class="mono-preview" rows="12" readonly></textarea>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button id="btnCopyPrompt" type="button" class="btn-outline">Copy Prompt + Text</button>
+          <button id="btnDownloadPrompt" type="button" class="btn-primary">Download File</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Upload Translated File -->
+    <div id="modalTranslated" class="modal-backdrop" style="display:none">
+      <div class="modal-card modal-lg">
+        <div class="modal-header">
+          <div>
+            <h3>Upload Translated File &amp; Auto-Match</h3>
+            <p class="muted-text">
+              Upload your translated .txt / .json / .md file or paste the AI reply below. Every [P1_B1] ID matches
+              back to its exact original position, size, and color.
+            </p>
+          </div>
+          <button type="button" class="icon-btn" data-close-modal="modalTranslated">&times;</button>
+        </div>
+        <div class="modal-body stack-md">
+          <div class="upload-drop-row">
+            <button id="btnPickTranslatedFile" type="button" class="btn-outline">Choose Translated File (.txt / .json)</button>
+            <span id="translatedMatchPill" class="match-pill" style="display:none"></span>
+          </div>
+          <label class="field-label">
+            <span>Or Paste Translated Text Here</span>
+            <textarea
+              id="translatedPasteArea"
+              class="mono-preview"
+              rows="12"
+              placeholder="[P1_B1] अरे यार, तुम यहाँ क्या कर रहे हो?&#10;[P1_B2] मुझे लगा तुम चले गए होंगे।"
+            ></textarea>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-outline" data-close-modal="modalTranslated">Cancel</button>
+          <button id="btnApplyTranslated" type="button" class="btn-primary" disabled>Match &amp; Place Text</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Settings -->
+    <div id="modalSettings" class="modal-backdrop" style="display:none">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Detection &amp; Language Settings</h3>
+          <button type="button" class="icon-btn" data-close-modal="modalSettings">&times;</button>
+        </div>
+        <div class="modal-body stack-md">
+          <label class="field-label">
+            <span>Original Comic Text Language (Local OCR)</span>
+            <select id="settingOcrLang">
+              <option value="eng">English</option>
+              <option value="kor">Korean (Manhwa)</option>
+              <option value="jpn">Japanese (Manga)</option>
+              <option value="chi_sim">Chinese Simplified (Manhua)</option>
+              <option value="eng+kor">English + Korean</option>
+              <option value="eng+jpn">English + Japanese</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Text Detection Engine</span>
+            <select id="settingVisionMode">
+              <option value="local">Local Built-in OCR (Free, No API Key Needed)</option>
+              <option value="vision_ai">Optional Vision AI API (Gemini / OpenAI-compatible)</option>
+            </select>
+          </label>
+          <div id="visionAiFields" class="card-section stack-sm" style="display:none">
+            <label class="field-label">
+              <span>Provider</span>
+              <select id="settingProvider">
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI-Compatible</option>
+              </select>
+            </label>
+            <label class="field-label">
+              <span>API Key</span>
+              <input id="settingApiKey" type="password" placeholder="Stored locally in browser" />
+            </label>
+            <label class="field-label">
+              <span>Model</span>
+              <input id="settingModel" type="text" placeholder="gemini-2.5-flash" />
+            </label>
+            <label id="settingBaseUrlWrap" class="field-label" style="display:none">
+              <span>Base URL</span>
+              <input id="settingBaseUrl" type="text" placeholder="https://api.openai.com/v1" />
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btnSaveSettings" type="button" class="btn-primary">Save &amp; Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- External pure-browser libraries + local flat scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="./ocr.js"></script>
+    <script src="./sync.js"></script>
+    <script src="./render.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
